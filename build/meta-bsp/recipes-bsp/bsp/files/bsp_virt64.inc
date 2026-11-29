@@ -58,11 +58,13 @@ def __do_platform_boot_chain(d):
                          the card by the machine's boot ROM — see
                          virt_bootrom_setup() in the tree's QEMU. Written to
                          the raw area ahead of p1, where imx-boot lives on the
-                         verdin's eMMC. filesystem/bootrom.conf records the
-                         offset and load address for the launcher.
-      "uboot"            bare U-Boot — no flash0.img. The QEMU launcher
-                         boots U-Boot directly (st.sh: -kernel
-                         u-boot/u-boot, the ELF). Any stale flash0.img is
+                         verdin's eMMC. boot.conf passes the offset and load
+                         address to the launcher, as bootrom-* properties of
+                         IB_QEMU_MACHINE.
+      "uboot"            bare U-Boot — no flash0.img. Read off the card the
+                         same way, unless IB_FIRST_STAGE_FROM_CARD = "0", in
+                         which case the launcher hands QEMU the ELF (st.sh:
+                         -kernel u-boot/u-boot). Any stale flash0.img is
                          removed so the launcher picks the bare path.
       "atf+uboot"        flash0.img = BL1 @ 0 + FIP @ 256K, FIP = BL2 +
                          BL31 + U-Boot (no OP-TEE). ATF gives EL3 -> EL2.
