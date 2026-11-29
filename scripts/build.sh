@@ -169,9 +169,12 @@ then
 	done
 fi
 
+# A refused clean (unfolded edits, see ib_clean_guard) must not fall through to
+# an incremental build: -c promises a rebuild from a clean recipe.
+
 if test $doclean -eq 1
 then
-	bitbake $recipename -c clean $IB_BB_OPTS
+	bitbake $recipename -c clean $IB_BB_OPTS || exit 1
 fi
 
 # Read the last uncommented assignment of a variable from local.conf. Handles
