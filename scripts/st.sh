@@ -31,7 +31,7 @@ QEMU_AUDIO_DRV="none"
 GDB_PORT_BASE=1234
 
 # Parse our own options out of the argument list before what is left is
-# forwarded to QEMU as USR_OPTION.
+# forwarded to QEMU.
 
 WITH_DISPLAY=0
 POSARGS=()
@@ -42,7 +42,6 @@ for _a in "$@"; do
     esac
 done
 set -- "${POSARGS[@]}"
-USR_OPTION=$1
 
 # Display mode. Headless by default: serial only, no window. With -d, present
 # the guest on a virtio GPU in an SDL window and give it virtio input devices
@@ -172,7 +171,7 @@ launch_qemu() {
     # 1", so a bootloader never gets the disk its slots live on. U-Boot and
     # Linux both speak either version, so this costs the other
     # configurations nothing.
-    ${QEMU_BIN} $@ ${USR_OPTION} \
+    ${QEMU_BIN} $@ \
 		-smp 4  \
 		-chardev stdio,id=char0,mux=on,signal=off \
 		-mon chardev=char0 \
@@ -188,6 +187,7 @@ launch_qemu() {
 		-device virtio-net-device,netdev=n1,mac=${QEMU_MAC_ADDR} \
 		${ETH_OPT} \
         	-gdb tcp::${GDB_PORT}
+	return $?
 	fi
 
     if [ "$IB_PLATFORM" == "virt32" ]; then
@@ -197,7 +197,7 @@ launch_qemu() {
     # chain on this platform) and cortex-a15 matches the virt32 kernel build.
     # Serial console is muxed onto stdio and networking is slirp, exactly as
     # on virt64. Without this branch a virt32 tree ran nothing at all.
-    ${QEMU_BIN} $@ ${USR_OPTION} \
+    ${QEMU_BIN} $@ \
 		-smp 4  \
 		-chardev stdio,id=char0,mux=on,signal=off \
 		-mon chardev=char0 \
@@ -212,9 +212,11 @@ launch_qemu() {
 		-device virtio-net-device,netdev=n1,mac=${QEMU_MAC_ADDR} \
 		${ETH_OPT} \
         	-gdb tcp::${GDB_PORT}
+	return $?
 	fi
 
-    QEMU_RESULT=$?
+    echo "st.sh: no QEMU launcher for platform '${IB_PLATFORM}'" >&2
+    return 1
 }
 
-launch_qemu
+launch_qemu "$@"
