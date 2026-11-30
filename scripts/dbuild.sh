@@ -255,8 +255,8 @@ set -- --rm \
 	-e TERM="${TERM:-xterm}" \
 	"$@"
 
-docker run "$@"
-_rc=$?
+_rc=0
+docker run "$@" || _rc=$?
 
 # The TEZI feed server has to run on the HOST: the container is --rm, so a
 # server started inside it dies with the command that started it. It shares
