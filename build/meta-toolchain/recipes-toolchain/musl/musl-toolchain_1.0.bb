@@ -11,8 +11,7 @@ PR = "r1"
 PV = "1.0"
 
 # musl-cross-make pinned commit. It selects the musl release (MUSL_VER)
-# and carries the security patches in patches/musl-<ver>/. Bump PR along
-# with SRCREV: stamps are not hashed, only PR makes existing trees refetch.
+# and carries the security patches in patches/musl-<ver>/.
 
 SRC_URI = "git://github.com/richfelker/musl-cross-make;protocol=https;nobranch=1"
 SRCREV = "5e8042e63de29f8473fc3b0b831a587ba284e1a8"
@@ -20,6 +19,20 @@ SRCREV = "5e8042e63de29f8473fc3b0b831a587ba284e1a8"
 # The common config.mak shipped alongside this recipe.
 FILESPATH:prepend = "${THISDIR}/files:"
 SRC_URI += "file://config.mak"
+
+# Stamps carry no signature hash: key them on SRCREV and on config.mak, and
+# build again when either differs from what the installed toolchain was
+# built from.
+
+do_fetch[stamp-extra-info] = "${SRCREV}"
+do_fetch[prefuncs] += "ib_drop_stale_stamps"
+do_unpack[prefuncs] += "ib_drop_stale_stamps"
+
+python () {
+    digest = ib_patchset_digest(d)
+    d.setVarFlag('do_unpack', 'stamp-extra-info', digest)
+    d.setVar('IB_MUSL_KEY', d.getVar('SRCREV') + ' ' + digest)
+}
 
 # IB_MUSL_TARGET follows the platform CPU (defined in local.conf;
 # OVERRIDES carries ${IB_PLAT_CPU}). Building for aarch64 does not build
@@ -46,13 +59,13 @@ do_configure () {
 # which forces this do_build to re-run on every build that depends on
 # musl-toolchain:do_build (e.g. `build.sh -x usr-so3`). Guard against that:
 # if the compiler for the current IB_MUSL_TARGET is already installed from
-# this SRCREV, skip the (very long) binutils/gcc/musl build. A different arch
+# this SRCREV and config.mak, skip the (very long) binutils/gcc/musl build. A different arch
 # yields a different IB_MUSL_OUTPUT path, so it still builds; `do_clean` wipes
 # the output to force a rebuild.
 
 do_build () {
 	if [ -x "${IB_MUSL_OUTPUT}/bin/${IB_MUSL_TARGET}-gcc" ] && \
-	   [ "$(cat ${IB_MUSL_STAMP} 2>/dev/null)" = "${SRCREV}" ]; then
+	   [ "$(cat ${IB_MUSL_STAMP} 2>/dev/null)" = "${IB_MUSL_KEY}" ]; then
 		echo "musl cross toolchain '${IB_MUSL_TARGET}' already built — skipping."
 	else
 		echo "Building musl cross toolchain '${IB_MUSL_TARGET}' — this downloads and compiles binutils/gcc/musl, expect a long first build..."
@@ -65,7 +78,7 @@ do_build () {
 
 		make -j${CORES}
 		make install
-		echo "${SRCREV}" > ${IB_MUSL_STAMP}
+		echo "${IB_MUSL_KEY}" > ${IB_MUSL_STAMP}
 	fi
 }
 
