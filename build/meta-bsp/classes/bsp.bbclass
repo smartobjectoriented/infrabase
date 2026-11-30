@@ -229,15 +229,18 @@ def __do_deploy_boot(d):
         # without a separate manual init step. deploy.sh already opened a
         # sudo session, so the losetup/mkfs done here via `sudo -n` succeeds.
         __do_fs_check(d)
-        bb.plain("Mounting storage")
-        __do_fs_mount(d)
 
-    # Unmount even when the platform deploy raises. bitbake does not clean up
-    # after a failed task, so a storage left mounted makes the next
-    # init_storage or deploy fail for a reason that looks unrelated — the
-    # image is busy, or an old loop device still holds it.
+    # Unmount even when the mount or the platform deploy raises. bitbake does
+    # not clean up after a failed task, so a storage left mounted makes the
+    # next init_storage or deploy fail for a reason that looks unrelated — the
+    # image is busy, or an old loop device still holds it. A mount that fails
+    # on p2 has already mounted p1.
 
     try:
+        if d.getVar('IB_STORAGE_MODE') not in ("remote", "http"):
+            bb.plain("Mounting storage")
+            __do_fs_mount(d)
+
         __do_platform_deploy(d)
     finally:
         if d.getVar('IB_STORAGE_MODE') not in ("remote", "http"):
