@@ -66,7 +66,7 @@ def __deploy_arm_common(d):
     if not os.path.isfile(IB_UENV):
         bb.fatal(IB_UENV + " is missing ...")
 
-    subprocess.run(['cp', IB_UENV, p1 + "/uEnv.txt"])
+    subprocess.run(['cp', IB_UENV, p1 + "/uEnv.txt"], check=True)
 
     if not os.path.isfile(itb_path):
         bb.fatal(itb_path + " is missing ...")
@@ -74,7 +74,7 @@ def __deploy_arm_common(d):
     __clean_stale_itbs(p1, plat, keep=(f"{plat}.itb",))
 
     # The target ITB loaded by U-boot has the name of the target platform
-    subprocess.run(['cp', itb_path, p1 + "/" + plat + ".itb"])
+    subprocess.run(['cp', itb_path, p1 + "/" + plat + ".itb"], check=True)
 
 
 do_build_firmware () {
