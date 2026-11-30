@@ -90,11 +90,16 @@ python do_deploy() {
         # debug-info files (*.debug) are host-side gdb symbols, not
         # runtime artifacts — keep them out of the (small) rootfs.
         # -r only (no -a): vfat rejects chown/owner/perms preservation.
-        cmd = f"sudo rsync -rL --exclude='*.debug' {src_dir}/ {dst_dir}/"
+        #
+        # Unmount even when the copy fails, as __do_deploy_boot does: a
+        # rootfs.fat left mounted makes the next deploy stack a second loop
+        # device on it.
 
-        result = subprocess.run(cmd, shell=True, check=True)
-        
-        __do_rootfs_umount(d)
+        cmd = f"sudo rsync -rL --exclude='*.debug' {src_dir}/ {dst_dir}/"
+        try:
+            subprocess.run(cmd, shell=True, check=True)
+        finally:
+            __do_rootfs_umount(d)
     else:
         bb.fatal("Hum, it seeems the so3 usr has not been built correctly - rootfs missing...")
     
