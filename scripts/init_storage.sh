@@ -76,17 +76,50 @@ esac
 . "$(cd "$(dirname "$(command -v -- "$0")")" && pwd)/common/setup_env.sh"
 . ./scripts/common/sudo_session.sh
 
-_plat=$(grep -E "^IB_PLATFORM[[:space:]]*[?:]?=" \
-	"$BUILDDIR/conf/local.conf" 2>/dev/null \
+# local.conf then site.conf, last assignment wins, as st.sh reads it: both
+# have to name the same image.
+
+_plat=$(cat "$BUILDDIR/conf/local.conf" "$BUILDDIR/conf/site.conf" 2>/dev/null \
+	| grep -E "^IB_PLATFORM[[:space:]]*[?:]?=" \
 	| grep -v "^IB_PLATFORM:" | tail -1 | sed -n 's/.*"\([^"]*\)".*/\1/p')
 _img="$IB_ROOT_DIR/filesystem/work/sdcard.img.$_plat"
 _link="$IB_ROOT_DIR/filesystem/sdcard.img.$_plat"
+
+# Deleting an image in use does not stop its user: a running guest keeps
+# writing to the unlinked file and loses it all when it exits, a mount or a
+# loop device keeps the old partitions. Refuse instead.
+
+image_busy()
+{
+	_real=$(readlink -f "$1")
+	_pids=$(find /proc/[0-9]*/fd -lname "$_real" 2>/dev/null \
+		| cut -d/ -f3 | sort -u | paste -sd, -)
+	_mnt=''
+	for _p in p1 p2; do
+		mountpoint -q "$IB_ROOT_DIR/filesystem/work/$_p" 2>/dev/null \
+			&& _mnt="$_mnt $IB_ROOT_DIR/filesystem/work/$_p"
+	done
+	_loops=$(losetup --noheadings --output NAME --associated "$_real" \
+		2>/dev/null | paste -sd' ' -)
+
+	test -z "$_pids$_mnt$_loops" && return 1
+
+	printf 'Error: %s is in use, not removed:\n' "$1" >&2
+	if test -n "$_pids"; then
+		printf '       open by (quit a QEMU guest with Ctrl-A x):\n' >&2
+		ps -o pid=,args= -p "$_pids" | cut -c1-100 | sed 's/^/       /' >&2
+	fi
+	test -n "$_mnt" && printf '       mounted at%s (./scripts/umount.sh)\n' "$_mnt" >&2
+	test -n "$_loops" && printf '       attached to %s\n' "$_loops" >&2
+	return 0
+}
 
 # An image is never re-partitioned: fs_init_storage only runs when there
 # is none, so without -f a second invocation silently does nothing and
 # the caller is left believing the layout changed.
 if test -f "$_img"; then
 	if test "$force" = "1"; then
+		image_busy "$_img" && exit 1
 		printf '[infrabase] removing the existing %s image\n' "$_plat"
 		rm -f "$_img" "$_link"
 	else
