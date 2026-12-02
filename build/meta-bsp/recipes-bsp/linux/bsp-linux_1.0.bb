@@ -206,18 +206,30 @@ addtask do_prepare_initrd before do_itb
 # deploy.sh. A deploy with no prior build fails clearly (missing rootfs.cpio /
 # usr build/deploy / .itb) rather than silently rebuilding.
 
-do_deploy[depends] = "filesystem:do_fs_check rootfs-linux:do_deploy"
+do_deploy[depends] = "filesystem:do_fs_check"
 
 # usr-linux:do_deploy goes where the running root is (see usr-linux_1.0.bb):
 # with IB_RAMFS_SOURCE = "rootfs" it bakes the apps into rootfs.cpio, so it is
 # part of the BUILD, before do_prepare_initrd gzips that cpio into the ITB;
 # otherwise it copies them onto p2 and is part of the DEPLOY.
+#
+# The "ab" layout has no rootfs partition, p2 being a raw slot: the rootfs is
+# not deployed there, and only the rootfs.cpio ramfs can boot.
 
 python () {
-    if (d.getVar('IB_RAMFS_SOURCE') or "rootfs").strip() == "rootfs":
+    ab = (d.getVar('IB_PARTITION_LAYOUT') or "rootfs") == "ab"
+    ramfs = (d.getVar('IB_RAMFS_SOURCE') or "rootfs").strip()
+
+    if ramfs != "rootfs" and ab:
+        raise bb.parse.SkipRecipe(
+            'IB_RAMFS_SOURCE = "%s" boots from a rootfs on p2, which the "ab" '
+            'partition layout does not have: use IB_RAMFS_SOURCE = "rootfs"' % ramfs)
+    if ramfs == "rootfs":
         d.appendVarFlag('do_prepare_initrd', 'depends', ' usr-linux:do_deploy')
     else:
         d.appendVarFlag('do_deploy', 'depends', ' usr-linux:do_deploy')
+    if not ab:
+        d.appendVarFlag('do_deploy', 'depends', ' rootfs-linux:do_deploy')
 }
 
 do_deploy[nostamp] = "1"
