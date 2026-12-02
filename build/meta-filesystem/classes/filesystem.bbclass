@@ -140,11 +140,17 @@ def __do_main_umount(d, partition_number, expect_mounted=True):
             utils_sudo(["umount", directory])
 
     elif expect_mounted:
-        bb.warn(f"{directory} wasn't mounted - will remove mount point dir")
+        bb.warn(f"{directory} wasn't mounted")
 
-    # Remove the mountpoint dir (root-owned because mount populated it)
-    # and the symlink in the fs staging area (user-owned).
-    utils_sudo(["rm", "-rf", directory])
+    # Only an empty mountpoint is removed, with its symlink in the fs staging
+    # area: content left in it is not a mount, e.g. the initrd tree mount.sh -i
+    # extracts at p1.
+
+    if os.path.isdir(directory) and not os.path.islink(directory):
+        if os.listdir(directory):
+            bb.warn(f"{directory} is not empty, left in place")
+            return
+        utils_sudo(["rmdir", directory])
     if os.path.lexists(f"{IB_FILESYSTEM_PATH}/p{partition_number}"):
         os.remove(f"{IB_FILESYSTEM_PATH}/p{partition_number}")
 
