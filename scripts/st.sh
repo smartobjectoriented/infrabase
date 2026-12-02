@@ -21,6 +21,9 @@ case "$1" in
         echo "  serial console is multiplexed onto stdio."
         echo "    -d   graphical — open an SDL window with a virtio GPU and"
         echo "         virtio keyboard/mouse attached to the guest"
+        echo "  The guest's SSH is forwarded to the first free host port from"
+        echo "  2222, and GDB listens on the first free one from 1234; set"
+        echo "  IB_SSH_PORT or IB_GDB_PORT to choose them."
         exit 0
         ;;
 esac
@@ -28,7 +31,6 @@ esac
 . "$(cd "$(dirname "$(command -v -- "$0")")" && pwd)/common/setup_env.sh"
 
 QEMU_AUDIO_DRV="none"
-GDB_PORT_BASE=1234
 
 # Parse our own options out of the argument list before what is left is
 # forwarded to QEMU.
@@ -64,14 +66,29 @@ fi
 
 N_QEMU_INSTANCES=`ps -A | grep qemu-system | wc -l`
 
+# The host ports are probed rather than offset by that count: any other
+# QEMU, or one that exited before a later one, would make two guests
+# collide, and QEMU exits when it cannot bind its SSH forward or GDB port.
+
+free_port() {
+    local p=$1
+
+    while (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; do
+        p=$((p + 1))
+    done
+    echo "$p"
+}
+
 launch_qemu() {
     QEMU_MAC_ADDR="$(printf 'DE:AD:BE:EF:%02X:%02X\n' $((N_QEMU_INSTANCES)) $((N_QEMU_INSTANCES)))"
     QEMU_ETH_MAC_ADDR="$(printf 'DE:AD:BE:EF:1%X:%02X\n' $((N_QEMU_INSTANCES)) $((N_QEMU_INSTANCES)))"
 
-    GDB_PORT=$((${GDB_PORT_BASE} + ${N_QEMU_INSTANCES}))
+    GDB_PORT=${IB_GDB_PORT:-$(free_port 1234)}
+    SSH_PORT=${IB_SSH_PORT:-$(free_port 2222)}
 
     echo -e "\033[01;36mMAC addr: " ${QEMU_MAC_ADDR} "\033[0;37m"
     echo -e "\033[01;36mGDB port: " ${GDB_PORT} "\033[0;37m"
+    echo -e "\033[01;36mSSH port: " ${SSH_PORT} "\033[0;37m"
 
     # Read a plain (non-override) assignment out of the configuration.
     # Reads local.conf THEN site.conf, in the order bitbake.conf includes
@@ -132,7 +149,7 @@ launch_qemu() {
     # the guest gets 10.0.2.15 immediately and NetworkManager-wait-online
     # succeeds in <1 s instead of timing out at 60 s as it did with tap+host
     # bridge that had no DHCP server. hostfwd exposes guest SSH on host
-    # port 2222 for convenience. Trade-off: guest is NAT'd, no LAN visibility.
+    # port SSH_PORT for convenience. Trade-off: guest is NAT'd, no LAN visibility.
     # Bonus: no sudo needed (no tap device creation), so QEMU artefacts stay
     # owned by the regular user across runs.
     #
@@ -183,7 +200,7 @@ launch_qemu() {
 		-drive if=none,file=filesystem/sdcard.img.virt64,id=hd0,format=raw,file.locking=off \
 		-m 1024 \
 		${DISPLAY_OPT} \
-		-netdev user,id=n1,hostfwd=tcp::2222-:22 \
+		-netdev user,id=n1,hostfwd=tcp::${SSH_PORT}-:22 \
 		-device virtio-net-device,netdev=n1,mac=${QEMU_MAC_ADDR} \
 		${ETH_OPT} \
         	-gdb tcp::${GDB_PORT}
@@ -208,7 +225,7 @@ launch_qemu() {
 		-drive if=none,file=filesystem/sdcard.img.virt32,id=hd0,format=raw,file.locking=off \
 		-m 1024 \
 		${DISPLAY_OPT} \
-		-netdev user,id=n1,hostfwd=tcp::2222-:22 \
+		-netdev user,id=n1,hostfwd=tcp::${SSH_PORT}-:22 \
 		-device virtio-net-device,netdev=n1,mac=${QEMU_MAC_ADDR} \
 		${ETH_OPT} \
         	-gdb tcp::${GDB_PORT}
