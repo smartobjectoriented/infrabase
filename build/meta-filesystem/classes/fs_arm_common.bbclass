@@ -265,6 +265,18 @@ def __do_fs_mount(d):
         bb.warn(f"{p2} is already mounted - avoid remount")
         return
 
+    # A mountpoint with content is not ours: mounting over it hides it, and
+    # the unmount would leave it to the next user. mount.sh -i extracts the
+    # initrd at p1.
+
+    for p in (p1, p2):
+        if os.path.isdir(p) and os.listdir(p):
+            if os.path.exists(p + ".fakeroot"):
+                bb.fatal(f"{p} holds the initrd extracted by mount.sh -i. "
+                         "Run ./scripts/umount.sh -i to repack it, then deploy again.")
+            bb.fatal(f"{p} is not mounted but is not empty: move its content "
+                     "away, then deploy again.")
+
     os.makedirs(p1, exist_ok=True)
     os.makedirs(p2, exist_ok=True)
 
