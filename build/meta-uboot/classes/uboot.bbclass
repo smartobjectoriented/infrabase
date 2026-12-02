@@ -14,4 +14,17 @@ IB_UPDIFF_EXCLUDE ??= "u_boot_logo.S bmp_logo.h bmp_logo_data.h \
     nxp.imx8mimage.cfg.section.* flash.bin.inputs.sha256 \
     spl/u-boot-spl.* /u-boot-elf.lds"
 
+# Stamps carry no signature hash: key fetch on SRCREV and unpack on the patch
+# set, as musl-toolchain does, so a pulled patch unpacks, patches and
+# re-attaches the tree instead of being silently skipped. Only the recipes
+# that attach the U-Boot tree are keyed.
 
+python () {
+    if d.getVar('IB_TARGET') != d.getVar('IB_UBOOT_PATH'):
+        return
+    if d.getVar('SRCREV'):
+        d.setVarFlag('do_fetch', 'stamp-extra-info', d.getVar('SRCREV'))
+        d.appendVarFlag('do_fetch', 'prefuncs', ' ib_drop_stale_stamps')
+    d.setVarFlag('do_unpack', 'stamp-extra-info', ib_patchset_digest(d))
+    d.appendVarFlag('do_unpack', 'prefuncs', ' ib_drop_stale_stamps')
+}

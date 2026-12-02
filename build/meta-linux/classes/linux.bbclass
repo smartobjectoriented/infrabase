@@ -19,6 +19,22 @@ IB_UPDIFF_EXCLUDE ??= "dtbs-list vdso.lds *.asn1.c *.asn1.h *.dtb.S \
     *.gen.S shipped-certs.c"
 
 
+# Stamps carry no signature hash: key fetch on SRCREV and unpack on the patch
+# set, as musl-toolchain does, so a pulled patch unpacks, patches and
+# re-attaches the tree instead of being silently skipped. Only the recipes
+# that attach the kernel tree are keyed.
+
+python () {
+    if d.getVar('IB_TARGET') != d.getVar('IB_LINUX_PATH'):
+        return
+    if d.getVar('SRCREV'):
+        d.setVarFlag('do_fetch', 'stamp-extra-info', d.getVar('SRCREV'))
+        d.appendVarFlag('do_fetch', 'prefuncs', ' ib_drop_stale_stamps')
+    d.setVarFlag('do_unpack', 'stamp-extra-info', ib_patchset_digest(d))
+    d.appendVarFlag('do_unpack', 'prefuncs', ' ib_drop_stale_stamps')
+}
+
+
 def __do_clean(d):
 
     import os
