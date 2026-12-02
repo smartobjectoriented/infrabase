@@ -129,7 +129,7 @@ set -- -e IB_TREE="$IB_ROOT" -e IB_CWD="$cwd" "$@"
 # IB_BANNER_SHOWN too: this script already printed the release banner, so the
 # command it runs in the container must not print it a second time.
 
-for _v in IB_FORCE_ATTACH IB_PARTITION_LAYOUT IB_BANNER_SHOWN; do
+for _v in IB_FORCE_ATTACH IB_PARTITION_LAYOUT IB_UPDIFF_MAX_NEW IB_BANNER_SHOWN; do
 	eval "_val=\${$_v:-}"
 	[ -n "$_val" ] && set -- -e "$_v=$_val" "$@"
 done

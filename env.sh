@@ -66,11 +66,23 @@ fi
 #                          find_package error — which is what happens in a
 #                          build container, where the SDK is in the image
 #                          and every other toolchain is found through PATH.
-if test -z "$BB_ENV_PASSTHROUGH_ADDITIONS"
-then
-	BB_ENV_PASSTHROUGH_ADDITIONS='IB_TOOLCHAIN_PATH IB_ROOT_DIR IB_FORCE_ATTACH ZEPHYR_SDK_INSTALL_DIR IB_PARTITION_LAYOUT'
-	export BB_ENV_PASSTHROUGH_ADDITIONS
-fi
+#   IB_UPDIFF_MAX_NEW      so `IB_UPDIFF_MAX_NEW=40 updiff.sh <recipe>` raises
+#                          the limit do_updiff advises raising.
+#
+# Names missing from a value already exported, by an older env.sh or by the
+# user, are appended: a shell that sourced an older list would otherwise
+# keep it.
+
+for _ib_v in IB_TOOLCHAIN_PATH IB_ROOT_DIR IB_FORCE_ATTACH \
+	ZEPHYR_SDK_INSTALL_DIR IB_PARTITION_LAYOUT IB_UPDIFF_MAX_NEW
+do
+	case " $BB_ENV_PASSTHROUGH_ADDITIONS " in
+		*" $_ib_v "*) ;;
+		*) BB_ENV_PASSTHROUGH_ADDITIONS="${BB_ENV_PASSTHROUGH_ADDITIONS:+$BB_ENV_PASSTHROUGH_ADDITIONS }$_ib_v" ;;
+	esac
+done
+unset _ib_v
+export BB_ENV_PASSTHROUGH_ADDITIONS
 
 export PATH
 
